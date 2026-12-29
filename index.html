@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROJECT TRITON</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/icon-192.png">
+  <script>
+    window.onerror = function (msg, src, line) {
+      var d = document.getElementById('devlog');
+      if (d) { d.style.display = 'block'; d.textContent = 'ERR ' + msg + ' @ ' + (src || '?') + ':' + line; }
+      return false;
+    };
+  </script>
+</head>
+<body>
+
+<div id="stage">
+  <div id="playfield">
+    <div id="fx-left"></div>
+    <canvas id="board-canvas" width="300" height="600"></canvas>
+    <div id="side-panel">
+      <div id="hud">
+        <div class="hud-block">
+          <div class="hud-label">SCORE</div>
+          <div id="hud-score" class="hud-value">0</div>
+        </div>
+        <div class="hud-block">
+          <div class="hud-label">LEVEL</div>
+          <div id="hud-level" class="hud-value">1</div>
+        </div>
+        <div class="hud-block">
+          <div class="hud-label">LINES</div>
+          <div id="hud-lines" class="hud-value">0</div>
+        </div>
+        <div class="hud-block">
+          <div class="hud-label">TIME</div>
+          <div id="hud-time" class="hud-value">0:00</div>
+        </div>
+      </div>
+      <div class="panel-section">
+        <div class="panel-title">NEXT</div>
+        <canvas id="next-canvas" width="120" height="252"></canvas>
+      </div>
+      <div class="panel-section">
+        <div class="panel-title">HOLD</div>
+        <canvas id="hold-canvas" width="120" height="84"></canvas>
+      </div>
+      <div id="hud-ticker"></div>
+    </div>
+    <!-- v0.1.11: full-bleed event-FX overlay for the landscape flanks
+         (ui.js paints glyph side-shows here). Absolute + pointer-blind,
+         display:none outside the landscape phone band (style.css). -->
+    <canvas id="fx-flank"></canvas>
+  </div>
+</div>
+
+<audio id="bgm" preload="auto"></audio>
+<div id="devlog"></div>
+
+<div id="screen-menu" class="screen active">
+  <h1 id="title-main">PROJECT TRITON</h1>
+  <div id="title-sub">トリトン</div>
+  <div class="menu-buttons">
+    <button id="btn-play" class="btn">▶ PLAY</button>
+    <button id="btn-settings" class="btn btn-magenta">SETTINGS</button>
+    <button id="btn-leaderboard" class="btn btn-amber">LEADERBOARD</button>
+    <button id="btn-help" class="btn btn-amber">HELP</button>
+    <button id="btn-credits" class="btn btn-amber">CREDITS</button>
+  </div>
+</div>
+
+<div id="screen-settings" class="screen">
+  <h2>SETTINGS</h2>
+  <div class="settings-box">
+    <label class="settings-row"><span>MASTER AUDIO</span><input type="checkbox" id="opt-master" checked></label>
+    <label class="settings-row"><span>MUSIC</span><input type="range" id="opt-music" min="0" max="1" step="0.05" value="0.7"></label>
+    <label class="settings-row"><span>SFX</span><input type="range" id="opt-sfx" min="0" max="1" step="0.05" value="0.7"></label>
+    <label class="settings-row"><span>GHOST BRIGHTNESS</span><input type="range" id="opt-ghost" min="0.05" max="1" step="0.05" value="0.55"></label>
+    <button id="btn-fullscreen" class="btn">FULLSCREEN</button>
+  </div>
+  <div class="panel-title">KEYBINDS — click a key to rebind</div>
+  <div id="keybind-list"></div>
+  <button id="btn-reset-keybinds" class="btn btn-magenta">RESET KEYBINDS</button>
+  <button id="btn-settings-back" class="btn">BACK</button>
+</div>
+
+<div id="screen-leaderboard" class="screen">
+  <h2>LEADERBOARD</h2>
+  <table id="lb-table">
+    <thead><tr><th>#</th><th>NAME</th><th>SCORE</th><th>LINES</th><th>LEVEL</th><th>TIME</th><th>DATE</th></tr></thead>
+    <tbody id="lb-rows"></tbody>
+  </table>
+  <div id="lb-empty" class="hud-label">NO SCORES YET — BE THE FIRST GHOST IN THE GRID</div>
+  <button id="btn-lb-back" class="btn">BACK</button>
+</div>
+
+<div id="screen-pause" class="screen">
+  <h2>PAUSED</h2>
+  <button id="btn-resume" class="btn">RESUME</button>
+  <button id="btn-pause-help" class="btn btn-amber">HELP</button>
+  <button id="btn-pause-settings" class="btn">SETTINGS</button>
+  <button id="btn-pause-credits" class="btn btn-amber">CREDITS</button>
+  <button id="btn-quit" class="btn btn-magenta">QUIT TO MENU</button>
+</div>
+
+<div id="screen-gameover" class="screen">
+  <h2>GAME OVER</h2>
+  <div id="go-score" class="hud-value">0</div>
+  <div id="go-stats" class="hud-label"></div>
+  <div id="go-entry" class="hidden">
+    <input id="go-name" type="text" maxlength="12" placeholder="ENTER NAME" autocomplete="off">
+    <button id="btn-submit" class="btn">SUBMIT</button>
+  </div>
+  <button id="btn-again" class="btn">PLAY AGAIN</button>
+  <button id="btn-gm-menu" class="btn btn-magenta">MENU</button>
+</div>
+
+<div id="screen-help" class="screen">
+  <h2>HOW TO PLAY</h2>
+  <div id="help-body">
+    <div class="help-section">
+      <div class="help-title">SCORING</div>
+      <p>Clear lines: <b>1,000 / 3,000 / 5,000 / 8,000</b> points for single,
+      double, triple, tetris &mdash; multiplied by your <b>level</b> and any
+      <b>cascade</b> chain. Soft drop pays 10 per row, hard drop 20.</p>
+    </div>
+    <div class="help-section">
+      <div class="help-title">GLYPHS</div>
+      <p>About 3 in 10 pieces carry a glyph. One glyph piece alone can never
+      fire &mdash; lock <b>two same-glyph pieces touching</b> (6+ cells) and it
+      detonates. Bonus pays <b>per cell &times; level &times; cascade</b>:</p>
+      <p class="help-glyph">&#9889; <b>VOLT SURGE</b> &mdash; clears every row the cluster touches<br>
+      &#9650; <b>HEAT MELTDOWN</b> &mdash; melts a 3&times;3 area around the cluster<br>
+      &#10052; <b>CRYO SHATTER</b> &mdash; clears the cluster, slows gravity &times;2 for 4 s<br>
+      &#9763; <b>VIRUS BLOOM</b> &mdash; spreads one step, then clears the infected zone</p>
+    </div>
+    <div class="help-section">
+      <div class="help-title">CASCADES &mdash; CHAIN THEM</div>
+      <p>Detonations can complete lines; collapses can detonate more glyphs.
+      Every link in a chain multiplies the payout: 1&times;, 2&times;, 3&times; &mdash; up to 5&times;.
+      Ride it.</p>
+    </div>
+    <div class="help-section">
+      <div class="help-title">CONTROLS</div>
+      <div id="help-keybinds"></div>
+    </div>
+    <div class="help-section">
+      <div class="help-title">TOUCH</div>
+      <p>Drag sideways to move &middot; drag down to soft-drop &middot; flick down to
+      hard-drop &middot; tap to rotate (left third of the screen = counter-clockwise; taps work anywhere on the play area)
+      &mdash; or just use the on-screen button bar (DROP / HOLD / PAUSE).</p>
+    </div>
+  </div>
+  <button id="btn-help-back" class="btn">BACK</button>
+</div>
+
+<div id="screen-credits" class="screen">
+  <h2>CREDITS</h2>
+  <div id="credits-body">
+    <div class="credits-section">
+      <div class="credits-title">PROJECT TRITON</div>
+      <p>Game design & direction &mdash; <b>K</b></p>
+      <p>Engineering & systems &mdash; <b>Gleam</b> & <b>K</b></p>
+      <p>Playtesting & production &mdash; <b>K</b></p>
+    </div>
+    <div class="credits-section">
+      <div class="credits-title">MUSIC &mdash; LEGACY</div>
+      <p>&ldquo;Synthwave House Loop&rdquo; &mdash; <b>Fupi</b> (OpenGameArt), CC0</p>
+    </div>
+    <div class="credits-section">
+      <div class="credits-title">MUSIC &mdash; ROTATION POOL (v0.1.9)</div>
+      <p>&ldquo;Synthwave Arcade Retro Nights&rdquo; &mdash; <b>Alex Morgan</b></p>
+      <p>&ldquo;Synthwave Retro 80s&rdquo; &mdash; <b>Arp Media</b></p>
+      <p>&ldquo;Neon Synthwave Vibe&rdquo; &mdash; <b>Echoes of Lumen</b></p>
+      <p>&ldquo;Crypto Dreams&rdquo; &mdash; <b>FasSounds</b></p>
+      <p>&ldquo;Synthwave Retro 80s&rdquo; &mdash; <b>Monume</b></p>
+      <p>&ldquo;Chill Synthwave&rdquo; &mdash; <b>Octosound</b></p>
+      <p>&ldquo;Synthwave&rdquo; &mdash; <b>PrettyJohn1</b></p>
+      <p>&ldquo;Midnight Synthwave&rdquo; &mdash; <b>The Mountain</b></p>
+      <p>&ldquo;Synthwave&rdquo; &mdash; <b>The Mountain</b></p>
+      <p>&ldquo;Lofi Synthwave&rdquo; &mdash; <b>ZephiraMusic</b></p>
+      <p class="credits-note">All tracks rotate during play: random start,
+      another track when one ends (v0.1.9). Some are AI-assisted; all are
+      human-selected and human-directed. Names and titles are from the
+      source catalog &mdash; polish welcome.</p>
+    </div>
+    <div class="credits-section">
+      <div class="credits-title">BACKGROUND</div>
+      <p>Backgrounds &mdash; director-supplied; they rotate during play,
+      a new one every 5 levels (v0.1.9). Quality on high resolutions is
+      masked by a light blur layer instead of heavier files.</p>
+    </div>
+  </div>
+  <button id="btn-credits-back" class="btn">BACK</button>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/board.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+<script src="js/touch.js"></script>
+
+</body>
+</html>
