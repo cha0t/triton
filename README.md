@@ -121,4 +121,4 @@ clears, row gravity after line clears.
   `assets/audio/source/`; the in-game CREDITS screen lists them).
 - Background: four placeholder backgrounds rotate every 5 levels
   (random start; soft-blurred since v0.1.8).
-- Code: Gleam & K.
+- Code: Gleam & chaot.
